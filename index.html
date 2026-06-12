@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consola de Análisis Territorial</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+
+    <style>
+        :root {
+            --bg-page: #f8fafc;
+            --sidebar-bg: #0f172a;
+            --text-main: #1e293b;
+            --text-light: #f8fafc;
+            --text-muted: #64748b;
+            --accent: #4f46e5;
+            --accent-hover: #4338ca;
+            --border-color: #e2e8f0;
+            --green-ui: #10b981;
+            --blue-ui: #0ea5e9;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-page);
+            color: var(--text-main);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #auth-layer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-page);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+
+        .auth-card {
+            background: #ffffff;
+            padding: 40px;
+            border-radius: 16px;
+            box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);
+            border: 1px solid var(--border-color);
+            width: 100%;
+            max-width: 420px;
+        }
+
+        .auth-card h2 {
+            text-align: center;
+            color: var(--sidebar-bg);
+            font-weight: 700;
+            margin-bottom: 6px;
+            letter-spacing: -0.5px;
+        }
+
+        .auth-card p {
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 14px;
+            margin-bottom: 28px;
+        }
+
+        .input-block {
+            margin-bottom: 20px;
+        }
+
+        .input-block label {
+            display: block;
+            font-size: 13px;
+            font-weight: 500;
+            margin-bottom: 6px;
+            color: var(--text-main);
+        }
+
+        .input-block input {
+            width: 100%;
+            padding: 10px 14px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            font-size: 14px;
+            outline: none;
+            transition: border 0.2s;
+        }
+
+        .input-block input:focus {
+            border-color: var(--accent);
+        }
+
+        .btn-action {
+            width: 100%;
+            padding: 12px;
+            background-color: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 500;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn-action:hover {
+            background-color: var(--accent-hover);
+        }
+
+        .alert-error {
+            color: #ef4444;
+            font-size: 13px;
+            margin-top: 10px;
+            text-align: center;
+            display: none;
+        }
+
+        #app-layer {
+            display: none;
+            width: 100%;
+            height: 100%;
+        }
+
+        .navigation-panel {
+            width: 310px;
+            background-color: var(--sidebar-bg);
+            color: var(--text-light);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid rgba(255,255,255,0.1);
+            overflow-y: auto;
+        }
+
+        .user-badge {
+            padding: 14px;
+            background-color: #1e293b;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            border: 1px solid #334155;
+        }
+
+        .user-badge .role-tag {
+            font-size: 11px;
+            color: #94a3b8;
+            text-transform: uppercase;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .user-badge .profile-name {
+            font-size: 16px;
+            font-weight: 600;
+            color: #f8fafc;
+            margin-top: 2px;
+        }
+
+        .btn-disconnect {
+            width: 100%;
+            padding: 8px;
+            background-color: transparent;
+            color: #94a3b8;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+        }
+
+        .btn-disconnect:hover {
+            background-color: #1e293b;
+            color: white;
+        }
+
+        .divider-ui {
+            border: 0;
+            border-top: 1px solid #334155;
+            margin: 15px 0;
+        }
+
+        .navigation-panel h4 {
+            font-size: 13px;
+            color: #94a3b8;
+            margin-bottom: 10px;
+            font-weight: 500;
+        }
+
+        .uploader-container {
+            background-color: #1e293b;
+            border: 1px dashed #475569;
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+            margin-bottom: 15px;
+            cursor: pointer;
+        }
+        .uploader-container label {
+            display: block;
+            color: #f8fafc;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .uploader-container span {
+            display: block;
+            color: #94a3b8;
+            font-size: 11px;
+            margin-top: 2px;
+        }
+        .uploader-container input[type="file"] {
+            display: none;
+        }
+
+        .search-box-ui {
+            width: 100%;
+            padding: 8px 12px;
+            background-color: #1e293b;
+            color: white;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            font-size: 13px;
+            outline: none;
+            margin-bottom: 8px;
+        }
+        .search-box-ui:focus {
+            border-color: var(--accent);
+        }
+
+        .multiselect-container {
+            background-color: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            max-height: 180px;
+            overflow-y: auto;
+            padding: 8px;
+            margin-bottom: 15px;
+        }
+        .master-option-node {
+            display: flex;
+            align-items: center;
+            padding: 4px 6px;
+            margin-bottom: 6px;
+            border-bottom: 1px solid #334155;
+            font-weight: 600;
+            font-size: 12px;
+            color: #f8fafc;
+        }
+        .checkbox-node {
+            display: flex;
+            align-items: center;
+            padding: 4px 6px;
+            font-size: 12px;
+            color: #cbd5e1;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+        .checkbox-node:hover {
+            background-color: #273549;
+        }
+        .checkbox-node input, .master-option-node input {
+            margin-right: 8px;
+            cursor: pointer;
+            accent-color: var(--accent);
+        }
+
+        .selector-ui {
+            width: 100%;
+            padding: 9px;
+            background-color: #1e293b;
+            color: white;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            outline: none;
+            font-size: 13px;
+        }
+
+        .main-workspace {
+            flex: 1;
+            padding: 25px;
+            overflow-y: auto;
+        }
+
+        .title-area h1 {
+            font-size: 24px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .title-area p {
+            color: var(--text-muted);
+            font-size: 14px;
+            margin-top: 2px;
+            margin-bottom: 20px;
+        }
+
+        .metrics-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .metric-card {
+            background: #ffffff;
+            padding: 16px;
+            border-radius: 12px;
+            border-left: 5px solid var(--accent);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+
+        .metric-card .label-metric {
+            font-size: 11px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .metric-card .value-metric {
+            font-size: 22px;
+            font-weight: 700;
+            color: #1e293b;
+        }
+
+        .panel-container {
+            background-color: #ffffff;
+            padding: 20px;
+            border-radius: 16px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.02);
+            margin-bottom: 20px;
+        }
+
+        .panel-container h3 {
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #0f172a;
+        }
+
+        .map-section-layout {
+            display: grid;
+            grid-template-columns: 1.2fr 0.8fr;
+            gap: 15px;
+            height: 480px;
+        }
+
+        #spatial-map {
+            height: 100%;
+            width: 100%;
+            border-radius: 8px;
+            z-index: 1;
+        }
+
+        .people-finder-panel {
+            background-color: #f8fafc;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        .finder-form-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .finder-input {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-size: 12px;
+            outline: none;
+            background: #ffffff;
+        }
+        .finder-input:focus {
+            border-color: var(--accent);
+        }
+        
+        .finder-input.full-width {
+            grid-column: span 2;
+        }
+
+        .finder-results-list {
+            flex: 1;
+            overflow-y: auto;
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+        }
+
+        .person-item {
+            padding: 10px;
+            border-bottom: 1px solid var(--border-color);
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .person-item:hover {
+            background-color: #e0e7ff;
+        }
+        .person-item .p-name {
+            font-size: 12px;
+            font-weight: 600;
+            color: #0f172a;
+        }
+        .person-item .p-curp {
+            font-size: 11px;
+            color: var(--text-muted);
+            font-family: monospace;
+            margin-top: 2px;
+        }
+        .person-item .p-meta {
+            font-size: 10px;
+            color: var(--accent);
+            margin-top: 1px;
+        }
+
+        .charts-double-layout {
+            display: grid;
+            grid-template-columns: 1.1fr 0.9fr;
+            gap: 15px;
+        }
+
+        .table-responsive {
+            overflow-x: auto;
+            width: 100%;
+            max-height: 350px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        th {
+            background-color: #f8fafc;
+            color: var(--text-main);
+            padding: 10px;
+            font-weight: 600;
+            border-bottom: 2px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        td {
+            padding: 10px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        tr:hover {
+            background-color: #f1f5f9;
+        }
+
+        .status-loading {
+            background-color: #f59e0b;
+            color: white;
+            padding: 6px;
+            text-align: center;
+            font-size: 12px;
+            border-radius: 6px;
+            margin-bottom: 12px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="auth-layer">
+        <div class="auth-card">
+            <h2>Civilización Oaxaca</h2>
+            <p>Consola de Gestión Territorial</p>
+            
+            <div class="input-block">
+                <label for="uid">Usuario</label>
+                <input type="text" id="uid" placeholder="Introduce tu nombre">
+            </div>
+            
+            <div class="input-block">
+                <label for="pwd">Contraseña</label>
+                <input type="password" id="pwd" placeholder="••••••••">
+            </div>
+            
+            <button class="btn-action" onclick="manejarIngreso()">Ingresar al Sistema</button>
+            <div class="alert-error" id="auth-warning">Datos incorrectos. Intenta de nuevo.</div>
+        </div>
+    </div>
+
+    <div id="app-layer">
+        <div class="navigation-panel">
+            <div class="user-badge">
+                <div class="role-tag">Sesión Activa</div>
+                <div class="profile-name"><b>👤 Ing. Angel</b></div>
+            </div>
+            <button class="btn-disconnect" onclick="salirDeSesion()">Cerrar Sesión</button>
+            
+            <hr class="divider-ui">
+            
+            <h4>Herramientas de Filtrado</h4>
+
+            <label style="font-size:11px; color:#94a3b8; display:block; margin-bottom:4px;">Carga de Datos (.CSV):</label>
+            <div class="uploader-container" onclick="document.getElementById('csv-file-input').click()">
+                <label>📤 Cargar base de datos</label>
+                <span>Soporta hasta 200MB</span>
+                <input type="file" id="csv-file-input" accept=".csv" onchange="leerCsvSubido(event)">
+            </div>
+
+            <div class="status-loading" id="load-bar">Procesando registros...</div>
+            
+            <label style="font-size:11px; color:#94a3b8; display:block; margin-bottom:4px;">Municipios del Mapa:</label>
+            <input type="text" class="search-box-ui" id="box-search-city" placeholder="🔍 Filtrar lista lateral..." oninput="buscarEnListaCiudades()">
+            
+            <div class="multiselect-container">
+                <div class="master-option-node">
+                    <input type="checkbox" id="chk-all-cities" checked onchange="alternarCiudades(this)">
+                    <label style="cursor:pointer;" for="chk-all-cities">Seleccionar Todos</label>
+                </div>
+                <div id="checkboxes-wrapper"></div>
+            </div>
+
+            <label style="font-size:11px; color:#94a3b8; display:block; margin-bottom:4px;">Género:</label>
+            <select class="selector-ui" id="param-genero" onchange="actualizarInterfaz()">
+                <option value="Todos">Todos</option>
+                <option value="H">Hombre</option>
+                <option value="M">Mujer</option>
+            </select>
+        </div>
+
+        <div class="main-workspace">
+            <div class="title-area">
+                <h1>🗺️ Panel de Control Analítico Territorial</h1>
+                <p>Métricas dinámicas y mapas interactivos de distribución poblacional.</p>
+            </div>
+
+            <div class="metrics-row">
+                <div class="metric-card">
+                    <div class="label-metric">Registros Totales</div>
+                    <div class="value-metric" id="v-records">0</div>
+                </div>
+                <div class="metric-card" style="border-left-color: var(--blue-ui);">
+                    <div class="label-metric">Municipios Activos</div>
+                    <div class="value-metric" id="v-cities">0</div>
+                </div>
+                <div class="metric-card" style="border-left-color: var(--green-ui);">
+                    <div class="label-metric">Cobertura Estados</div>
+                    <div class="value-metric" id="v-states">0</div>
+                </div>
+            </div>
+
+            <div class="panel-container">
+                <h3>📍 Distribución Espacial e Identificación de Ciudadanos</h3>
+                <div class="map-section-layout">
+                    <div id="spatial-map"></div>
+                    
+                    <div class="people-finder-panel">
+                        <div class="finder-form-group">
+                            <input type="text" class="finder-input full-width" id="find-name" placeholder="🔍 Buscar por Nombre(s)..." oninput="actualizarInterfaz()">
+                            <input type="text" class="finder-input full-width" id="find-curp" placeholder="🆔 Buscar por CURP / CVE..." oninput="actualizarInterfaz()">
+                            <input type="text" class="finder-input" id="find-year" placeholder="📅 Año Nac." oninput="actualizarInterfaz()">
+                            <input type="text" class="finder-input" id="find-age" placeholder="⏳ Edad exacta" oninput="actualizarInterfaz()">
+                            <input type="text" class="finder-input full-width" id="find-city" placeholder="📍 Municipio..." oninput="actualizarInterfaz()">
+                        </div>
+                        
+                        <div class="finder-results-list" id="finder-results-box">
+                            <div style="padding:15px; color:#64748b; font-size:12px; text-align:center;">Carga un archivo para buscar personas.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="charts-double-layout">
+                <div class="panel-container">
+                    <h3>📊 Densidad por Municipio (Top 10)</h3>
+                    <div id="block-bar-chart"></div>
+                </div>
+                <div class="panel-container">
+                    <h3>🍰 Composición por Género</h3>
+                    <div id="block-pie-chart"></div>
+                </div>
+            </div>
+
+            <div class="panel-container">
+                <h3>📈 Comportamiento Temporal (Años de Nacimiento)</h3>
+                <div id="block-line-chart"></div>
+            </div>
+
+            <div class="panel-container">
+                <h3>📋 Base de Datos Filtrada (Muestra de Registros)</h3>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>CVE / CURP</th>
+                                <th>Nombre</th>
+                                <th>Paterno</th>
+                                <th>Materno</th>
+                                <th>Estado</th>
+                                <th>Municipio</th>
+                                <th>Sexo</th>
+                                <th>Año Nacimiento</th>
+                                <th>Edad</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-rows"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let datosBase = []; 
+        let datosFiltrados = []; 
+        let mapaBase = null;
+        let marcasMapa = {}; 
+        let graficaBarras, graficaDona, graficaLinea;
+        let ciudadesUnicas = [];
+        const limiteAnio = 2026;
+
+        function manejarIngreso() {
+            const u = document.getElementById("uid").value;
+            const p = document.getElementById("pwd").value;
+            
+            if (u === "Angel" && p === "Tota3104") {
+                document.getElementById("auth-layer").style.display = "none";
+                document.getElementById("app-layer").style.display = "flex";
+                
+                crearEstructuraMapa();
+                crearPlantillasGraficas();
+                autocargarArchivo();
+            } else {
+                document.getElementById("auth-warning").style.display = "block";
+            }
+        }
+
+        function salirDeSesion() {
+            document.getElementById("auth-layer").style.display = "flex";
+            document.getElementById("app-layer").style.display = "none";
+            document.getElementById("uid").value = "";
+            document.getElementById("pwd").value = "";
+            document.getElementById("auth-warning").style.display = "none";
+        }
+
+        function crearEstructuraMapa() {
+            if (!mapaBase) {
+                mapaBase = L.map('spatial-map').setView([17.0732, -96.7266], 8);
+                L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+                    attribution: '&copy; OpenStreetMap &copy; CARTO'
+                }).addTo(mapaBase);
+            }
+        }
+
+        function crearPlantillasGraficas() {
+            graficaBarras = new ApexCharts(document.querySelector("#block-bar-chart"), {
+                series: [{ data: [] }],
+                chart: { type: 'bar', height: 280, toolbar: { show: false } },
+                colors: ['#4f46e5'],
+                plotOptions: { bar: { horizontal: true, borderRadius: 4 } },
+                xaxis: { categories: [] }
+            });
+            graficaBarras.render();
+
+            graficaDona = new ApexCharts(document.querySelector("#block-pie-chart"), {
+                series: [0, 0],
+                chart: { type: 'donut', height: 280 },
+                labels: ['Hombre', 'Mujer'],
+                colors: ['#4f46e5', '#0ea5e9'],
+                legend: { position: 'bottom' }
+            });
+            graficaDona.render();
+
+            graficaLinea = new ApexCharts(document.querySelector("#block-line-chart"), {
+                series: [{ name: 'Registros', data: [] }],
+                chart: { type: 'line', height: 240, toolbar: { show: false } },
+                stroke: { curve: 'smooth', width: 3 },
+                colors: ['#4f46e5'],
+                markers: { size: 4 },
+                xaxis: { categories: [] }
+            });
+            graficaLinea.render();
+        }
+
+        function leerCsvSubido(event) {
+            const f = event.target.files[0];
+            if (!f) return;
+
+            const indicador = document.getElementById("load-bar");
+            indicador.innerText = "Procesando: " + f.name;
+            indicador.style.display = "block";
+
+            Papa.parse(f, {
+                header: true,
+                skipEmptyLines: true,
+                complete: function(res) {
+                    estructurarDataset(res.data);
+                }
+            });
+        }
+
+        function autocargarArchivo() {
+            Papa.parse("dataset_limpio.csv", {
+                download: true,
+                header: true,
+                skipEmptyLines: true,
+                complete: function(res) {
+                    estructurarDataset(res.data);
+                }
+            });
+        }
+
+        function estructurarDataset(arregloBruto) {
+            const indicador = document.getElementById("load-bar");
+            
+            datosBase = arregloBruto.map((item, id) => {
+                let sx = (item.sexo || "H").toString().trim().toUpperCase();
+                let generoNormalizado = (sx === "M" || sx === "MUJER" || sx === "F") ? "M" : "H";
+                let llaveCve = (item.cve || `REG-${id}`).toString().trim().toUpperCase();
+                
+                let nacio = parseInt(item.anio_nac) || 1990;
+                let edadNum = limiteAnio - nacio;
+
+                return {
+                    cve: llaveCve,
+                    nombre: (item.nombre || "").toString().trim().toUpperCase(),
+                    paterno: (item.paterno || "").toString().trim().toUpperCase(),
+                    materno: (item.materno || "").toString().trim().toUpperCase(),
+                    estado: item.estado || "OAXACA",
+                    municipio: (item.municipio || "DESCONOCIDO").toString().trim().toUpperCase(),
+                    genero: generoNormalizado,
+                    anio: nacio.toString(),
+                    edad: edadNum.toString(),
+                    lat: parseFloat(item.y) || 17.0732, 
+                    lon: parseFloat(item.x) || -96.7266  
+                };
+            });
+
+            ciudadesUnicas = [...new Set(datosBase.map(d => d.municipio))].sort();
+            
+            const contenedorCheckboxes = document.getElementById("checkboxes-wrapper");
+            contenedorCheckboxes.innerHTML = "";
+            
+            ciudadesUnicas.forEach((ciudad, posicion) => {
+                contenedorCheckboxes.innerHTML += `
+                    <div class="checkbox-node" data-city="${ciudad}">
+                        <input type="checkbox" id="chk-m-${posicion}" value="${ciudad}" checked onchange="analizarChecksHijos()">
+                        <label style="cursor:pointer;" for="chk-m-${posicion}">${ciudad}</label>
+                    </div>`;
+            });
+
+            indicador.style.display = "none";
+            actualizarInterfaz();
+            setTimeout(() => { mapaBase.invalidateSize(); }, 200);
+        }
+
+        function buscarEnListaCiudades() {
+            const texto = document.getElementById("box-search-city").value.trim().toUpperCase();
+            const bloques = document.querySelectorAll("#checkboxes-wrapper .checkbox-node");
+            
+            bloques.forEach(b => {
+                const nombreCiudad = b.getAttribute("data-city");
+                b.style.display = nombreCiudad.includes(texto) ? "flex" : "none";
+            });
+        }
+
+        function alternarCiudades(checkPrincipal) {
+            const val = checkPrincipal.checked;
+            const selectores = document.querySelectorAll("#checkboxes-wrapper input[type='checkbox']");
+            selectores.forEach(s => s.checked = val);
+            actualizarInterfaz();
+        }
+
+        function analizarChecksHijos() {
+            const numSeleccionados = extraerCiudadesMarcadas().length;
+            const principal = document.getElementById("chk-all-cities");
+            
+            if (numSeleccionados === ciudadesUnicas.length) {
+                principal.checked = true;
+                principal.indeterminate = false;
+            } else if (numSeleccionados === 0) {
+                principal.checked = false;
+                principal.indeterminate = false;
+            } else {
+                principal.indeterminate = true;
+            }
+            actualizarInterfaz();
+        }
+
+        function extraerCiudadesMarcadas() {
+            const activos = document.querySelectorAll("#checkboxes-wrapper input[type='checkbox']:checked");
+            return Array.from(activos).map(a => a.value);
+        }
+
+        function escribirResultadosBusqueda(listaPersonas) {
+            const vistaResultados = document.getElementById("finder-results-box");
+            if (listaPersonas.length === 0) {
+                vistaResultados.innerHTML = `<div style="padding:15px; color:#64748b; font-size:12px; text-align:center;">No se encontraron personas con ese criterio.</div>`;
+                return;
+            }
+
+            let cadenaHtml = "";
+            listaPersonas.forEach(p => {
+                cadenaHtml += `
+                    <div class="person-item" onclick="hacerFocoMapa('${p.cve}', ${p.lat}, ${p.lon}, '${p.nombre} ${p.paterno}', '${p.municipio}')">
+                        <div class="p-name">👤 ${p.nombre} ${p.paterno} ${p.materno}</div>
+                        <div class="p-curp">🆔 ${p.cve}</div>
+                        <div class="p-meta">📍 ${p.municipio} • Año: ${p.anio} (${p.edad} años)</div>
+                    </div>`;
+            });
+            vistaResultados.innerHTML = cadenaHtml;
+        }
+
+        function hacerFocoMapa(idCve, latitud, longitud, nombreCompleto, muniNombre) {
+            mapaBase.setView([latitud, longitud], 15);
+
+            if (marcasMapa[idCve]) {
+                marcasMapa[idCve].openPopup();
+            } else {
+                const marcaNueva = L.circleMarker([latitud, longitud], {
+                    radius: 7,
+                    fillColor: '#ef4444', 
+                    color: '#ffffff',
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.9
+                }).addTo(mapaBase).bindPopup(`<b>${muniNombre}</b><br>Persona: ${nombreCompleto}<br>CURP/CVE: ${idCve}`);
+                
+                marcasMapa[idCve] = marcaNueva;
+                marcaNueva.openPopup();
+            }
+        }
+
+        function actualizarInterfaz() {
+            if (datosBase.length === 0) return;
+
+            const elegidosMuni = extraerCiudadesMarcadas();
+            const genFiltro = document.getElementById("param-genero").value;
+
+            const valNom = document.getElementById("find-name").value.trim().toUpperCase();
+            const valCurp = document.getElementById("find-curp").value.trim().toUpperCase();
+            const valAnio = document.getElementById("find-year").value.trim().toUpperCase();
+            const valEdad = document.getElementById("find-age").value.trim().toUpperCase();
+            const valMuni = document.getElementById("find-city").value.trim().toUpperCase();
+
+            datosFiltrados = datosBase.filter(objeto => {
+                const ciudadOk = elegidosMuni.includes(objeto.municipio);
+                const generoOk = (genFiltro === "Todos" || objeto.genero === genFiltro);
+                
+                const cumpleNom = valNom === "" || `${objeto.nombre} ${objeto.paterno} ${objeto.materno}`.includes(valNom);
+                const cumpleCurp = valCurp === "" || objeto.cve.includes(valCurp);
+                const cumpleAnio = valAnio === "" || objeto.anio === valAnio;
+                const cumpleEdad = valEdad === "" || objeto.edad === valEdad;
+                const cumpleMuni = valMuni === "" || objeto.municipio.includes(valMuni);
+
+                return ciudadOk && generoOk && cumpleNom && cumpleCurp && cumpleAnio && cumpleEdad && cumpleMuni;
+            });
+
+            document.getElementById("v-records").innerText = datosFiltrados.length.toLocaleString();
+            document.getElementById("v-cities").innerText = [...new Set(datosFiltrados.map(d => d.municipio))].length;
+            document.getElementById("v-states").innerText = [...new Set(datosFiltrados.map(d => d.estado))].length;
+
+            for (let id in marcasMapa) {
+                mapaBase.removeLayer(marcasMapa[id]);
+            }
+            marcasMapa = {};
+
+            const conteoCiudades = {};
+            const conteoGeneros = { H: 0, M: 0 };
+            const conteoAnios = {};
+
+            const porcionMapa = datosFiltrados.slice(0, 1000);
+
+            datosFiltrados.forEach(d => {
+                conteoCiudades[d.municipio] = (conteoCiudades[d.municipio] || 0) + 1;
+                if(conteoGeneros[d.genero] !== undefined) conteoGeneros[d.genero]++;
+                conteoAnios[d.anio] = (conteoAnios[d.anio] || 0) + 1;
+            });
+
+            porcionMapa.forEach(d => {
+                const dispersion = 0.018; 
+                const latConJitter = d.lat + (Math.random() - 0.5) * dispersion;
+                const lonConJitter = d.lon + (Math.random() - 0.5) * dispersion;
+
+                const circuloNodo = L.circleMarker([latConJitter, lonConJitter], {
+                    radius: 5,
+                    fillColor: d.genero === 'M' ? '#0ea5e9' : '#4f46e5',
+                    color: '#ffffff',
+                    weight: 1,
+                    opacity: 0.9,
+                    fillOpacity: 0.7
+                }).addTo(mapaBase).bindPopup(`<b>${d.municipio}</b><br>Persona: ${d.nombre} ${d.paterno}<br>CURP/CVE: ${d.cve}`);
+                
+                marcasMapa[d.cve] = circuloNodo;
+            });
+
+            if (datosFiltrados.length > 0 && elegidosMuni.length === 1) {
+                mapaBase.setView([datosFiltrados[0].lat, datosFiltrados[0].lon], 11);
+            } else {
+                mapaBase.setView([17.0732, -96.7266], 8);
+            }
+
+            const ciudadesOrdenadas = Object.entries(conteoCiudades).sort((x, y) => y[1] - x[1]).slice(0, 10);
+
+            graficaBarras.updateOptions({
+                xaxis: { categories: ciudadesOrdenadas.map(c => c[0]) },
+                series: [{ data: ciudadesOrdenadas.map(c => c[1]) }]
+            });
+
+            graficaDona.updateSeries([conteoGeneros.H, conteoGeneros.M]);
+
+            const etiquetasTiempo = Object.keys(conteoAnios).sort();
+            const valoresTiempo = etiquetasTiempo.map(a => conteoAnios[a]);
+            graficaLinea.updateOptions({
+                xaxis: { categories: etiquetasTiempo },
+                series: [{ data: valoresTiempo }]
+            });
+
+            const cuerpoTabla = document.getElementById("table-rows");
+            cuerpoTabla.innerHTML = "";
+            datosFiltrados.slice(0, 50).forEach(d => {
+                cuerpoTabla.innerHTML += `<tr>
+                    <td>${d.cve}</td>
+                    <td>${d.nombre}</td>
+                    <td>${d.paterno}</td>
+                    <td>${d.materno}</td>
+                    <td>${d.estado}</td>
+                    <td><strong>${d.municipio}</strong></td>
+                    <td>${d.genero === 'M' ? 'Mujer' : 'Hombre'}</td>
+                    <td>${d.anio}</td>
+                    <td>${d.edad}</td>
+                </tr>`;
+            });
+
+            escribirResultadosBusqueda(datosFiltrados.slice(0, 40));
+        }
+    </script>
+</body>
+</html>
